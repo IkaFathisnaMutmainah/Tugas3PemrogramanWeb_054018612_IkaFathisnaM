@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SITTA UT - Administrasi Bahan Ajar</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+
+    <div id="app">
+        <nav class="navbar-tugas1">
+            <div class="navbar-container">
+                <div class="brand-section">
+                    <img src="assets/ut_logo.webp" alt="Logo UT" class="logo-ut-nav">
+                    <span class="brand-title">SITTA UT</span>
+                </div>
+                <ul class="nav-menu">
+                    <li>
+                        <a href="#" class="menu-item" :class="{ active: currentTab === 'beranda' }" @click.prevent="currentTab = 'beranda'">
+                            🏠 Beranda
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="menu-item" :class="{ active: currentTab === 'stok' }" @click.prevent="currentTab = 'stok'">
+                            📚 Informasi Bahan Ajar
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="menu-item" :class="{ active: currentTab === 'tracking' }" @click.prevent="currentTab = 'tracking'">
+                            🚚 Tracking Pengiriman
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <div class="container">
+            
+            <main class="welcome-section" v-slot v-if="currentTab === 'beranda'">
+                <h1 id="greeting-text">{{ salamOtomatis }}, Ika Fathisna</h1>
+                <p class="lead-text">Selamat datang di Sistem Informasi Tiras dan Transaksi Bahan Ajar Universitas Terbuka (SITTA).</p>
+                <p class="sub-text">Silakan gunakan menu navigasi di atas untuk mengakses fitur pengelolaan stok atau pelacakan DO.</p>
+            </main>
+
+            <section v-show="currentTab === 'stok'">
+                <ba-stock-table></ba-stock-table>
+            </section>
+
+            <section v-show="currentTab === 'tracking'">
+                <do-tracking></do-tracking>
+            </section>
+
+        </div>
+
+        <app-modal ref="dialogModal"></app-modal>
+
+        <footer>
+            <p>&copy; 2026 Universitas Terbuka. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script type="text/x-template" id="tpl-stock-table">
+        <div>
+            <section class="form-section">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+                    <h3 style="margin: 0; color: #002d72;">
+                        <span>{{ isEditMode ? '📝 Edit Stok Bahan Ajar' : '➕ Tambah Bahan Ajar Baru' }}</span>
+                    </h3>
+                    <button v-if="isEditMode" class="btn-cancel" @click="resetForm" style="background-color: #64748b; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600;">
+                        ❌ Batal Edit
+                    </button>
+                </div>
+
+                <div class="form-grid">
+                    <div>
+                        <label>Kode Mata Kuliah:</label>
+                        <input type="text" v-model="newBuku.kode" placeholder="Contoh: MKWI4101" :disabled="isEditMode">
+                    </div>
+                    <div>
+                        <label>Judul Mata Kuliah:</label>
+                        <input type="text" v-model="newBuku.judul" placeholder="Nama Buku / MK">
+                    </div>
+                    <div>
+                        <label>UT-Daerah (UPBJJ):</label>
+                        <select v-model="newBuku.upbjj">
+                            <option value="">-- Pilih UT Daerah --</option>
+                            <option v-for="daerah in upbjjList" :key="daerah" :value="daerah">{{ daerah }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Kategori Mata Kuliah:</label>
+                        <select v-model="newBuku.kategori">
+                            <option value="">-- Pilih Kategori --</option>
+                            <option v-for="kat in kategoriList" :key="kat" :value="kat">{{ kat }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Lokasi Rak:</label>
+                        <input type="text" v-model="newBuku.lokasiRak" placeholder="Contoh: A-12">
+                    </div>
+                    <div>
+                        <label>Harga Jual (Rp):</label>
+                        <input type="number" v-model.number="newBuku.harga">
+                    </div>
+                    <div>
+                        <label>Jumlah Stok (Qty):</label>
+                        <input type="number" v-model.number="newBuku.qty" @keyup.enter="simpanData">
+                    </div>
+                    <div>
+                        <label>Safety Stock:</label>
+                        <input type="number" v-model.number="newBuku.safety" @keyup.enter="simpanData">
+                    </div>
+                </div>
+
+                <div v-if="errorForm" class="error-msg">
+                    ⚠️ {{ errorForm }}
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <button class="btn-submit" @click="simpanData">
+                        {{ isEditMode ? 'Update Data Bahan Ajar' : 'Simpan Data Baru' }}
+                    </button>
+                </div>
+            </section>
+
+            <hr>
+
+            <section class="filter-section">
+                <h3>🔍 Filter dan Pengurutan Data</h3>
+                <div class="filter-grid">
+                    <div>
+                        <label>Pilih UT-Daerah:</label>
+                        <select v-model="filterDaerah">
+                            <option value="">Semua UT-Daerah</option>
+                            <option v-for="daerah in upbjjList" :key="daerah" :value="daerah">{{ daerah }}</option>
+                        </select>
+                    </div>
+
+                    <div v-if="filterDaerah">
+                        <label>Pilih Kategori Mata Kuliah:</label>
+                        <select v-model="filterKategori">
+                            <option value="">Semua Kategori</option>
+                            <option v-for="kat in kategoriList" :key="kat" :value="kat">{{ kat }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Urutkan Berdasarkan:</label>
+                        <select v-model="sortBy">
+                            <option value="judul">Judul Mata Kuliah</option>
+                            <option value="qty">Jumlah Stok (Qty)</option>
+                            <option value="harga">Harga Buku</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="checkbox-container">
+                    <label>
+                        <input type="checkbox" v-model="hanyaPerluReorder"> 
+                        <span>⚠️ Tampilkan hanya yang butuh re-order</span>
+                    </label>
+                </div>
+
+                <button @click="resetFilter" class="btn-reset">🔄 Reset Filter</button>
+            </section>
+
+            <section class="table-section">
+                <table class="styled-table">
+                    <thead>
+                        <tr>
+                            <th>Kode MK / Nama Mata Kuliah</th>
+                            <th>Kategori</th>
+                            <th>UT-Daerah</th>
+                            <th>Lokasi Rak</th>
+                            <th>Harga</th>
+                            <th>Stok (Qty)</th>
+                            <th>Safety Stock</th>
+                            <th>Status</th>
+                            <th>Catatan</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(buku, idx) in filteredBuku" :key="buku.kode">
+                            <td><strong>{{ buku.kode }}</strong><br><span style="font-size:13px; color:#555;">{{ buku.judul }}</span></td>
+                            <td>{{ buku.kategori }}</td>
+                            <td>{{ buku.upbjj }}</td>
+                            <td><span class="badge-rak">{{ buku.lokasiRak }}</span></td>
+                            <td>{{ formatRupiah(buku.harga) }}</td>
+                            <td>{{ buku.qty }} eks</td>
+                            <td>{{ buku.safety }} eks</td>
+                            
+                            <td @mouseenter="hoveredKode = buku.kode" @mouseleave="hoveredKode = null" style="position: relative; cursor: pointer;">
+                                <status-badge :qty="buku.qty" :safety="buku.safety"></status-badge>
+                                
+                                <div v-if="hoveredKode === buku.kode && buku.catatanHTML" class="custom-tooltip" v-html="buku.catatanHTML"></div>
+                            </td>
+                            
+                            <td v-html="buku.catatanHTML || '<em>Tidak ada catatan</em>'"></td>
+                            <td>
+                                <div style="display: flex; gap: 5px;">
+                                    <button @click="pemicuEdit(buku)" style="background-color: #f2a900; color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: 600;">Edit</button>
+                                    <button @click="pemicuHapus(buku.kode)" style="background-color: #dc2626; color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: 600;">Hapus</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="filteredBuku.length === 0">
+                            <td colspan="10" class="text-center">Tidak ada data bahan ajar yang sesuai dengan filter.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-do-tracking">
+        <div>
+            <div class="search-box-wrapper" style="background: #e0f2fe; padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #bae6fd;">
+                <label style="font-size: 14px; font-weight: bold; color: #0369a1;">🔎 Pencarian Riwayat DO </label>
+                <input type="text" v-model="searchQuery" placeholder="Ketik Kode DO atau NIM lalu tekan ENTER..." @keyup.enter="eksekusiCari" @keyup.esc="clearPencarian" style="margin-top:8px;">
+                <p style="font-size:12px; margin: 5px 0 0 0; color:#0c4a6e;">💡 <em>Klik kolom lalu ketik keyword pencarian untuk melihat hasil pelacakan.</em></p>
+            </div>
+
+            <div v-if="searchResult" class="tracking-result-card" style="background:#fff; border:2px solid #0284c7; padding:20px; border-radius:8px; margin-bottom:25px;">
+                <h4 style="margin:0 0 10px 0; color:#0284c7;">📌 Berkas Informasi Distribusi Found: {{ searchResult.id }}</h4>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:14px;">
+                    <p><strong>Nama Penerima:</strong> {{ searchResult.data.nama }} (NIM: {{ searchResult.data.nim }})</p>
+                    <p><strong>Ekspedisi Mitra:</strong> {{ searchResult.data.ekspedisi }}</p>
+                    <p><strong>Tanggal Pengiriman:</strong> {{ searchResult.data.tanggalKirim }}</p>
+                    <p><strong>Status Terkini:</strong> <span class="badge-do" style="background:#0284c7; color:#fff;">{{ searchResult.data.status }}</span></p>
+                </div>
+                
+                <h5 style="margin:15px 0 5px 0;">Log Histori Perjalanan Paket:</h5>
+                <ul style="padding-left:20px; margin:0; font-size:13px; color:#475569;">
+                    <li v-for="(log, lIdx) in searchResult.data.perjalanan" :key="lIdx">
+                        <code>[{{ log.waktu }}]</code> - {{ log.keterangan }}
+                    </li>
+                </ul>
+            </div>
+            <div v-else-if="searchActive && !searchResult" class="error-msg" style="margin-bottom:25px;">
+                ⚠️ Data pelacakan DO atau NIM tidak ditemukan dalam SITTA.
+            </div>
+
+            <section class="form-section">
+                <h3>🚚 Input Delivery Order Baru</h3>
+                <form @submit.prevent="simpanDO">
+                    <div class="form-grid">
+                        <div>
+                            <label>Nomor DO (Otomatis):</label>
+                            <input type="text" :value="nomorDoOtomatis" readonly class="input-disabled">
+                        </div>
+                        <div>
+                            <label>NIM Mahasiswa:</label>
+                            <input type="text" v-model="formDO.nim" placeholder="Masukkan NIM (9 digit)">
+                        </div>
+                        <div>
+                            <label>Nama Mahasiswa:</label>
+                            <input type="text" v-model="formDO.nama" placeholder="Masukkan Nama Lengkap">
+                        </div>
+                        <div>
+                            <label>Ekspedisi Pengiriman:</label>
+                            <select v-model="formDO.ekspedisi">
+                                <option value="">-- Pilih Ekspedisi --</option>
+                                <option v-for="kurir in pengirimanList" :key="kurir.kode" :value="kurir.nama">{{ kurir.nama }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Pilih Paket Bahan Ajar:</label>
+                            <select v-model="formDO.paketDipilih">
+                                <option value="">-- Pilih Paket --</option>
+                                <option v-for="pkt in daftarPaket" :key="pkt.kode" :value="pkt">
+                                    {{ pkt.kode }} - {{ pkt.nama }}
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Tanggal Kirim:</label>
+                            <input type="date" v-model="formDO.tanggalKirim">
+                        </div>
+                        <div>
+                            <label>Total Harga (Rp):</label>
+                            <input type="text" :value="formatRupiah(formDO.totalHarga)" readonly class="input-disabled">
+                        </div>
+                    </div>
+
+                    <div v-if="formDO.paketDipilih" class="packet-detail-box">
+                        <h4>📋 Detail Isi {{ formDO.paketDipilih.nama }}:</h4>
+                        <ul>
+                            <li v-for="buku in formDO.paketDipilih.isi" :key="buku">
+                                📖 {{ buku }}
+                            </li>
+                        </ul>
+                    </div>
+
+                    <p v-if="errorTracking" class="error-msg">⚠️ {{ errorTracking }}</p>
+
+                    <button type="submit" class="btn-submit">Simpan & Cetak DO Baru</button>
+                </form>
+            </section>
+
+            <hr>
+
+            <section class="table-section">
+                <h3>Daftar Pengiriman Bahan Ajar (SITTA UT)</h3>
+                <table class="styled-table">
+                    <thead>
+                        <tr>
+                            <th>Nomor DO</th>
+                            <th>NIM</th>
+                            <th>Nama</th>
+                            <th>Ekspedisi</th>
+                            <th>Paket</th>
+                            <th>Tanggal Kirim</th>
+                            <th>Total Harga</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in riwayatDO" :key="item.noDO">
+                            <td><span class="badge-do">{{ item.noDO }}</span></td>
+                            <td>{{ item.nim }}</td>
+                            <td>{{ item.nama }}</td>
+                            <td>{{ item.ekspedisi }}</td>
+                            <td><strong>{{ item.kodePaket }}</strong> ({{ item.namaPaket }})</td>
+                            <td>{{ item.tanggalKirim }}</td>
+                            <td>{{ formatRupiah(item.totalHarga) }}</td>
+                        </tr>
+                        <tr v-if="riwayatDO.length === 0">
+                            <td colspan="7" class="text-center">Belum ada riwayat pengiriman DO yang dicatat.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-status-badge">
+        <span class="status-badge" :class="badgeClass">
+            {{ badgeText }}
+        </span>
+    </script>
+
+    <script type="text/x-template" id="tpl-app-modal">
+        <div v-if="isOpen" class="custom-modal-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:9999;">
+            <div class="modal-box" style="background:#fff; padding:25px; border-radius:8px; max-width:400px; width:100%; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+                <h3 style="margin-top:0; color:#dc2626;">⚠️ Konfirmasi Hapus Data</h3>
+                <p style="font-size:14px; color:#4b5563;">Apakah Anda benar-benar yakin ingin menghapus data mata kuliah dengan kode <strong>{{ targetKode }}</strong> secara permanen?</p>
+                <div style="margin-top:20px; display:flex; justify-content:center; gap:10px;">
+                    <button @click="confirmAction" style="background:#dc2626; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-weight:bold; cursor:pointer;">Ya, Hapus</button>
+                    <button @click="closeModal" style="background:#64748b; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-weight:bold; cursor:pointer;">Batal</button>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script src="js/components/status-badge.js"></script>
+    <script src="js/components/app-modal.js"></script>
+    <script src="js/components/stock-table.js"></script>
+    <script src="js/components/do-tracking.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
